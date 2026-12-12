@@ -87,7 +87,7 @@ fi
 echo "Starting stack ..."
 docker compose up -d
 
-DOMAIN_OUT="$(grep '^GRAFANA_DOMAIN=' .env 2>/dev/null | cut -d= -f2-)"
+DOMAIN_OUT="$(grep '^GRAFANA_DOMAIN=' .env 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN_OUT="${DOMAIN_OUT:-grafana.ambience.co.ke}"
 echo
 echo "Grafana: https://${DOMAIN_OUT}/login"
