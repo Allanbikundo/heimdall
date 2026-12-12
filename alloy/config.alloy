@@ -1,0 +1,145 @@
+otelcol.receiver.otlp "apps" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    metrics = [otelcol.processor.batch.otel_metrics.input]
+    logs    = [otelcol.processor.batch.otel_logs.input]
+    traces  = [otelcol.processor.batch.otel_traces.input]
+  }
+}
+
+otelcol.processor.batch "otel_metrics" {
+  output {
+    metrics = [otelcol.exporter.prometheus.otel.input]
+  }
+}
+
+otelcol.processor.batch "otel_traces" {
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.processor.batch "otel_logs" {
+  output {
+    logs = [otelcol.exporter.loki.otel.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls {
+      insecure             = true
+      insecure_skip_verify = true
+    }
+  }
+}
+
+otelcol.exporter.prometheus "otel" {
+  forward_to = [prometheus.remote_write.otel.receiver]
+}
+
+prometheus.remote_write "otel" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}
+
+otelcol.exporter.loki "otel" {
+  forward_to = [loki.write.default.receiver]
+}
+
+// scrape every container on this host via the Docker socket
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "30s"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "(.+)"
+    target_label  = "compose_service"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "(.+)"
+    target_label  = "compose_project"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_image"]
+    target_label  = "image"
+  }
+}
+
+loki.source.docker "default" {
+  host    = "unix:///var/run/docker.sock"
+  targets = discovery.relabel.containers.output
+  forward_to = [
+    loki.process.add_static_labels.receiver,
+  ]
+}
+
+// host systemd journal (ssh, cron, kernel, dockerd, ...)
+loki.source.journal "host" {
+  max_age       = "24h"
+  relabel_rules = discovery.relabel.journal.rules
+  forward_to    = [loki.process.add_static_labels.receiver]
+
+  labels = {
+    job = "systemd-journal",
+  }
+}
+
+discovery.relabel "journal" {
+  targets = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+
+  rule {
+    source_labels = ["__journal__hostname"]
+    target_label  = "host"
+  }
+}
+
+loki.process "add_static_labels" {
+  forward_to = [loki.write.default.receiver]
+
+  stage.static_labels {
+    values = {
+      cluster = "ambience",
+    }
+  }
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+
+  external_labels = {}
+}

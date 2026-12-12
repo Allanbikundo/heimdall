@@ -1,0 +1,202 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: test-server
+    folder: Observability
+    interval: 60s
+    rules:
+      - uid: service-down
+        title: Service container down
+        condition: C
+        for: 3m
+        noDataState: Alerting
+        execErrState: Error
+        annotations:
+          summary: "Container {{ $labels.name }} has been gone for more than 3 minutes"
+        labels:
+          severity: critical
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: 'time() - max by (name) (container_last_seen{name=~"erp-app-prod|azt-auth-prod"})'
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: A
+              reducer: last
+              refId: B
+              type: reduce
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: $B > 180
+              refId: C
+              type: math
+              intervalMs: 1000
+              maxDataPoints: 43200
+
+      - uid: high-5xx-rate
+        title: High 5xx rate
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "5xx share above 5% on {{ $labels.job }} for 5 minutes"
+        labels:
+          severity: critical
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: 'sum by (job) (rate(http_server_request_duration_seconds_count{job=~"erp-app|azt-auth",http_response_status_code=~"5..",http_route!="/actuator/health",http_route!="/api/actuator/health"}[5m])) / clamp_min(sum by (job) (rate(http_server_request_duration_seconds_count{job=~"erp-app|azt-auth",http_route!="/actuator/health",http_route!="/api/actuator/health"}[5m])), 1e-9)'
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: A
+              reducer: last
+              refId: B
+              type: reduce
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: $B > 0.05
+              refId: C
+              type: math
+              intervalMs: 1000
+              maxDataPoints: 43200
+
+      - uid: disk-space-low
+        title: Disk space low
+        condition: C
+        for: 5m
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: "Root filesystem usage above 90%"
+        labels:
+          severity: warning
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: '1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}'
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: A
+              reducer: last
+              refId: B
+              type: reduce
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: $B > 0.9
+              refId: C
+              type: math
+              intervalMs: 1000
+              maxDataPoints: 43200
+
+      - uid: high-cpu
+        title: CPU usage high
+        condition: C
+        for: 15m
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: "CPU usage above 90% for 15 minutes"
+        labels:
+          severity: warning
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: '1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))'
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: A
+              reducer: last
+              refId: B
+              type: reduce
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: $B > 0.9
+              refId: C
+              type: math
+              intervalMs: 1000
+              maxDataPoints: 43200
+
+      - uid: high-memory
+        title: Memory usage high
+        condition: C
+        for: 10m
+        noDataState: NoData
+        execErrState: Error
+        annotations:
+          summary: "Memory usage above 92% for 10 minutes"
+        labels:
+          severity: warning
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: '1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes'
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: A
+              reducer: last
+              refId: B
+              type: reduce
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              datasource: { type: __expr__, uid: __expr__ }
+              expression: $B > 0.92
+              refId: C
+              type: math
+              intervalMs: 1000
+              maxDataPoints: 43200
