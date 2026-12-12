@@ -44,6 +44,9 @@ and runs `docker compose up -d`. It prints the login URL and user at the end
 5. Spring Boot apps on the new box need the same agent mount + `OTEL_*` env
    (see `/opt/azt_erp/docker-compose.yaml` here as reference), pointed at
    `http://alloy:4318` on the shared `observability_internal` network.
+   Use `scripts/instrument-java.sh --file <compose> --service <svc> --otel-name <name>`
+   (`--dry-run` first) to apply this automatically — patch-only, with backup,
+   validation, and `--verify` runtime checks.
 
 ## Notes
 
