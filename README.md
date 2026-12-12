@@ -13,19 +13,36 @@ Public UI: https://grafana.ambience.co.ke (admin user in `.env`).
 - `grafana/provisioning/` — datasources, dashboards, alert rules (all file-provisioned)
 - `grafana/dashboards/` — Logs overview, Host performance, HTTP overview
 
-## Fresh clone setup
+## Fresh server setup
 
 ```bash
-cp .env.example .env
-# edit .env — set a strong GRAFANA_ADMIN_PASSWORD
-
-# OTel Java agent (mounted into the Spring Boot apps, NOT committed)
-mkdir -p assets
-curl -sL -o assets/opentelemetry-javaagent.jar \
-  https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v2.34.0/opentelemetry-javaagent.jar
-
-docker compose up -d
+git clone <repo> observability && cd observability
+./setup.sh [--domain grafana.mycompany.com]
 ```
+
+The script checks for docker/compose, creates `.env` with a **random 20-char
+admin password** (or keeps your existing one on re-runs), downloads the OTel
+Java agent into `assets/`, creates the `traefik-public` network if missing,
+and runs `docker compose up -d`. It prints the login URL and user at the end
+(the password lives only in `.env`).
+
+- `./setup.sh --reset-password` rotates the Grafana admin password
+  (then `docker compose up -d grafana` to apply).
+- `./setup.sh --domain <host>` sets/updates `GRAFANA_DOMAIN` in `.env`.
+
+## Moving to a different server — checklist
+
+1. Clone + run `./setup.sh --domain <grafana-host-for-this-server>`.
+2. Traefik on the new box must provide: the `traefik-public` network, a
+   `websecure` entrypoint, and a cert resolver named `myresolver`
+   (edit the labels in `docker-compose.yml` if names differ).
+3. Point DNS for the Grafana hostname at the new server.
+4. Open/alert on what matters there: retention is 2 days everywhere
+   (raise it in `loki/config.yaml`, `tempo/tempo.yaml`, and the Prometheus
+   `--storage.tsdb.retention.time` flag if the new box isn't a test box).
+5. Spring Boot apps on the new box need the same agent mount + `OTEL_*` env
+   (see `/opt/azt_erp/docker-compose.yaml` here as reference), pointed at
+   `http://alloy:4318` on the shared `observability_internal` network.
 
 ## Notes
 
