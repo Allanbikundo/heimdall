@@ -12,6 +12,7 @@ Public UI: https://grafana.ambience.co.ke (admin user in `.env`).
 - `prometheus/` — metrics scrape config (2d retention, remote-write receiver on)
 - `grafana/provisioning/` — datasources, dashboards, alert rules (all file-provisioned)
 - `grafana/dashboards/` — Logs overview, Host performance, HTTP overview
+- `docs/querying-logs.md` — how logs flow and how to pull them (LogQL + API)
 
 ## Fresh server setup
 
